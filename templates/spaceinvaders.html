@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Space Invader Academy</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/game.css') }}">
+</head>
+<body>
+    <div id="game-container">
+        <div id="ui-layer">
+            <h2 id="question-text">Loading Topic...</h2>
+            <div id="stats">
+                <span>Score: <b id="score-val">0</b></span>
+                <span>Time: <b id="timer-val">30</b>s</span>
+            </div>
+        </div>
+        <canvas id="gameCanvas"></canvas>
+        <div id="overlay">
+            <h1 id="status-msg">GET READY!</h1>
+            <button onclick="startGame()">Start Mission</button>
+        </div>
+    </div>
+
+    <script src="{{ url_for('static', filename='js/game.js') }}"></script>
+</body>
+</html>

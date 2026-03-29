@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Teacher Dashboard</title>
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=DM+Sans:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        body { background: #0a0a1a; color: #fff; font-family: 'DM Sans', sans-serif; padding: 50px; }
+        .card { background: rgba(255,255,255,0.05); padding: 30px; border-radius: 15px; max-width: 600px; margin: auto; }
+        h1 { font-family: 'Press Start 2P', cursive; font-size: 18px; color: #00e5ff; }
+        .loading { display: none; margin-top: 20px; text-align: center; }
+        .spinner { 
+            width: 40px; height: 40px; border: 4px solid #333; border-top: 4px solid #00e5ff; 
+            border-radius: 50%; animation: spin 1s linear infinite; margin: 0 auto;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        button { 
+            background: #00e5ff; border: none; padding: 15px; width: 100%; 
+            font-family: 'Press Start 2P'; font-size: 10px; cursor: pointer; margin-top: 20px;
+        }
+        input { width: 100%; padding: 10px; margin-top: 10px; background: #111; border: 1px solid #333; color: #fff; }
+    </style>
+</head>
+<body>
+    <div class="card">
+        <h1>Test Generator</h1>
+        <form id="testForm">
+            <label>Number of Versions:</label>
+            <input type="number" name="amount" value="1" min="1" max="10">
+            
+            <label>Upload Test (PDF/TXT):</label>
+            <input type="file" name="file" required>
+            
+            <button type="submit" id="genBtn">Generate Tests</button>
+        </form>
+
+        <div class="loading" id="loader">
+            <div class="spinner"></div>
+            <p>AI is creating your tests...</p>
+        </div>
+    </div>
+
+    <script>
+        const testForm = document.getElementById('testForm');
+        const loader = document.getElementById('loader');
+        const genBtn = document.getElementById('genBtn');
+
+        testForm.addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            // Show Loading UI
+            loader.style.display = 'block';
+            genBtn.disabled = true;
+            genBtn.style.opacity = '0.5';
+
+            const formData = new FormData(testForm);
+            
+            fetch('/testcreation', {
+                method: 'POST',
+                body: formData
+            })
+            .then(res => res.json())
+            .then(data => {
+                if (data.status === "success") {
+                    // Redirect to the viewing page
+                    window.location.href = "/tests";
+                } else {
+                    alert("Error: " + data.error);
+                    loader.style.display = 'none';
+                    genBtn.disabled = false;
+                }
+            })
+            .catch(err => {
+                alert("Upload failed.");
+                loader.style.display = 'none';
+            });
+        });
+    </script>
+</body>
+</html>

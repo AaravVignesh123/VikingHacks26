@@ -28,13 +28,27 @@ def update_positions():
     data = request.json
     current_asteroids = data.get('asteroids', [])
     return jsonify({"status": "updated"}), 200
-shot_fired = False
 
-@app.route('/trigger_shot', methods=['POST'])
-def trigger_shot():
-    global shot_fired
-    shot_fired = True
-    return jsonify({"status": "queued"})
+@app.route('/send_arduino_feedback', methods=['POST'])
+def send_arduino_feedback():
+    data = request.json
+    status = data.get('status')
+    
+    if ser and ser.is_open:
+        if status == 'correct':
+            ser.write(b'HIT')  # Send 'C' for Correct
+        elif status == 'wrong':
+            ser.write(b'MISS')  # Send 'W' for Wrong
+            
+    return jsonify({"status": "signal_sent"}), 200
+@app.route('/game_start_signal', methods=['POST'])
+def game_start_signal():
+    if ser and ser.is_open:
+        ser.write(b'time')
+        ser.write(b'TIMER:')
+          # Send 'S' for Start
+        print("Mission Started: Signal sent to Arduino")
+    return jsonify({"status": "mission_initiated"}), 200
 def read_arduino():
     global x
     
@@ -44,21 +58,21 @@ def read_arduino():
             
             # 1. Handle Movement (Fixing your x variable)
             if "LEFT" in line:
-                x -= 20
+                x -= 15
                 pyautogui.moveTo(x, 500) # Move along a fixed Y line
             elif "RIGHT" in line:
-                x += 20
+                x += 15
+                
+                
                 pyautogui.moveTo(x, 500)
 
             # 2. Handle Clicking the nearest asteroid
-            if "CLICK" in line:
-               if current_asteroids:
-                    # You can click the asteroid closest to your current X
-                    target = current_asteroids[0] 
-                    pyautogui.click(x=target['screenX'], y=target['screenY'])
-               else:
-                    # Fallback: just click at current mouse position
-                    pyautogui.click()
+            elif "CLICK" in line:
+                y = 1000
+                while y > 80:
+                    pyautogui.click(x=x,y=y)
+                    y-=40
+
         except Exception as e:
             print(f"Error: {e}")
 

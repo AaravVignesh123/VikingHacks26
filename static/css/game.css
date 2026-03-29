@@ -1,22 +1,29 @@
+
 body {
     margin: 0;
+    padding: 0;
     background: #050505;
     color: #00ffcc;
     font-family: 'Courier New', Courier, monospace;
-    overflow: hidden;
-    display: flex;
-    justify-content: center;
-    align-items: center;
+    overflow: hidden; /* Prevents scrollbars */
+    width: 100vw;
     height: 100vh;
 }
 
 #game-container {
     position: relative;
-    width: 800px;
-    height: 600px;
-    border: 4px solid #333;
-    box-shadow: 0 0 20px rgba(0, 255, 204, 0.3);
+    width: 100%;
+    height: 100%;
+    /* Remove border and box-shadow if you want a seamless look */
 }
+
+canvas {
+    background: radial-gradient(circle, #1b2735 0%, #090a0f 100%);
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+
 
 #ui-layer {
     position: absolute;
@@ -35,11 +42,7 @@ body {
     font-size: 1rem;
 }
 
-canvas {
-    background: radial-gradient(circle, #1b2735 0%, #090a0f 100%);
-    display: block;
-    cursor: none; /* Hide cursor so ship feels like the controller */
-}
+
 
 #question-text {
     margin: 5px 20px;

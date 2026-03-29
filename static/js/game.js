@@ -6,9 +6,7 @@ const timerEl = document.getElementById('timer-val');
 const overlay = document.getElementById('overlay');
 const statusMsg = document.getElementById('status-msg');
 
-canvas.width = 800;
-canvas.height = 600;
-
+// Game State
 let gameData = [];
 let currentQIndex = 0;
 let score = 0;
@@ -16,26 +14,40 @@ let timeLeft = 30;
 let gameActive = false;
 let asteroids = [];
 let timerInterval;
-let mouseX = canvas.width / 2;
+let mouseX = window.innerWidth / 2;
 
-// Player Ship Class
+/**
+ * 1. FULL SCREEN & DYNAMIC RESIZING
+ */
+function resizeCanvas() {
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+    if (player) player.y = canvas.height - 80; 
+}
+
+window.addEventListener('resize', resizeCanvas);
+
+/**
+ * 2. CLASSES
+ */
 class Ship {
     constructor() {
         this.width = 60;
         this.height = 40;
-        this.y = canvas.height - 70; // Locked Y position
+        this.y = canvas.height - 80;
     }
 
     draw() {
         ctx.fillStyle = "#00ffcc";
-        ctx.beginPath();
-        ctx.moveTo(mouseX, this.y);
-        ctx.lineTo(mouseX - this.width/2, this.y + this.height);
-        ctx.lineTo(mouseX + this.width/2, this.y + this.height);
-        ctx.closePath();
-        ctx.fill();
         ctx.shadowBlur = 15;
         ctx.shadowColor = "#00ffcc";
+        ctx.beginPath();
+        ctx.moveTo(mouseX, this.y);
+        ctx.lineTo(mouseX - this.width / 2, this.y + this.height);
+        ctx.lineTo(mouseX + this.width / 2, this.y + this.height);
+        ctx.closePath();
+        ctx.fill();
+        ctx.shadowBlur = 0; 
     }
 }
 
@@ -46,41 +58,44 @@ class Asteroid {
         this.label = label;
         this.text = text;
         this.x = x;
-        this.y = -80;
-        this.speed = 0.8; 
-        this.radius = 65; 
+        this.y = -100;
+        this.speed = 0.7; // Slightly faster for full screen
+        this.radius = 70; 
     }
 
     draw() {
-        ctx.shadowBlur = 0; 
         ctx.beginPath();
         ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
-        ctx.fillStyle = "#333";
+        ctx.fillStyle = "#1a1a1a";
         ctx.fill();
         ctx.strokeStyle = "#00ffcc";
-        ctx.lineWidth = 2;
+        ctx.lineWidth = 3;
         ctx.stroke();
 
-        ctx.fillStyle = "#fff";
-        ctx.font = "bold 16px Arial";
+        ctx.fillStyle = "#00ffcc";
+        ctx.font = "bold 24px Courier New";
         ctx.textAlign = "center";
-        ctx.fillText(this.label, this.x, this.y - 10);
+        ctx.fillText(this.label, this.x, this.y - 15);
         
-        ctx.font = "12px Arial";
-        const words = this.text.split(' ');
+        ctx.fillStyle = "#ffffff";
+        ctx.font = "14px Arial";
+        this.wrapText(this.text, this.x, this.y + 10, 110, 16);
+    }
+
+    wrapText(text, x, y, maxWidth, lineHeight) {
+        const words = text.split(' ');
         let line = '';
-        let yOffset = 10;
         for(let n = 0; n < words.length; n++) {
             let testLine = line + words[n] + ' ';
-            if (testLine.length > 12) {
-                ctx.fillText(line, this.x, this.y + yOffset);
+            if (ctx.measureText(testLine).width > maxWidth && n > 0) {
+                ctx.fillText(line, x, y);
                 line = words[n] + ' ';
-                yOffset += 15;
+                y += lineHeight;
             } else {
                 line = testLine;
             }
         }
-        ctx.fillText(line, this.x, this.y + yOffset);
+        ctx.fillText(line, x, y);
     }
 
     update() {
@@ -88,18 +103,29 @@ class Asteroid {
     }
 }
 
+/**
+ * 3. CORE GAME LOGIC
+ */
 async function startGame() {
-    const response = await fetch('/get_game_data'); 
-    const rawData = await response.json();
-    const parsedData = typeof rawData === 'string' ? JSON.parse(rawData) : rawData;
-    gameData = parsedData.questions;
+    try {
+        const response = await fetch('/get_game_data'); 
+        const rawData = await response.json();
+        gameData = rawData.questions;
 
-    overlay.style.display = 'none';
-    score = 0;
-    currentQIndex = 0;
-    gameActive = true;
-    loadQuestion();
-    gameLoop();
+        overlay.style.display = 'none';
+        
+        // Reset Progress on Start
+        score = 0;
+        currentQIndex = 0;
+        scoreEl.innerText = score;
+        
+        gameActive = true;
+        resizeCanvas();
+        loadQuestion();
+        gameLoop();
+    } catch (e) {
+        console.error("Failed to load game data:", e);
+    }
 }
 
 function loadQuestion() {
@@ -116,8 +142,10 @@ function loadQuestion() {
     questionEl.innerText = (currentQIndex + 1) + ". " + q.question;
     
     const labels = ['A', 'B', 'C', 'D'];
+    const spacing = canvas.width / 5; 
+
     labels.forEach((lab, index) => {
-        asteroids.push(new Asteroid(lab, q.options[lab], 100 + (index * 200)));
+        asteroids.push(new Asteroid(lab, q.options[lab], spacing * (index + 1)));
     });
 
     clearInterval(timerInterval);
@@ -128,50 +156,96 @@ function updateTimer() {
     if (!gameActive) return;
     timeLeft--;
     timerEl.innerText = timeLeft;
-    if (timeLeft <= 0) {
-        endGame("OUT OF TIME!");
-    }
+    if (timeLeft <= 0) endGame("OUT OF TIME!");
 }
 
+/**
+ * 4. INPUT HANDLING
+ */
 canvas.addEventListener('mousemove', (e) => {
     const rect = canvas.getBoundingClientRect();
     mouseX = e.clientX - rect.left;
 });
 
+// Click to destroy (Answering)
+canvas.addEventListener('mousedown', (e) => {
+    if (!gameActive) return;
+
+    const rect = canvas.getBoundingClientRect();
+    const clickX = e.clientX - rect.left;
+    const clickY = e.clientY - rect.top;
+
+    asteroids.forEach(ast => {
+        const dist = Math.sqrt((clickX - ast.x)**2 + (clickY - ast.y)**2);
+        if (dist < ast.radius) {
+            checkAnswer(ast.label);
+        }
+    });
+});
+
+/**
+ * 5. FEEDBACK LOGIC
+ */
+async function checkAnswer(selectedLabel) {
+    const correct = gameData[currentQIndex].correct_answer;
+    let status = "";
+
+    if (selectedLabel === correct) {
+        status = "correct";
+        score += 10;
+        scoreEl.innerText = score;
+        currentQIndex++;
+        loadQuestion();
+    } else {
+        status = "wrong";
+        endGame("WRONG TARGET! MISSION FAILED.");
+    }
+
+    fetch('/send_arduino_feedback', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: status })
+    });
+}
+
+/**
+ * 6. ANIMATION LOOP
+ */
 function gameLoop() {
     if (!gameActive) return;
     ctx.clearRect(0, 0, canvas.width, canvas.height);
 
     player.draw();
 
-    // Get the current position of the canvas on the actual monitor
+    // Position reporting for Flask/Arduino
     const canvasRect = canvas.getBoundingClientRect();
-    
-    // Create the data package for Python
     const asteroidPositions = asteroids.map(ast => ({
         label: ast.label,
-        // Calculate Screen X/Y: (Canvas Offset on Screen) + (Object Position in Canvas)
         screenX: window.screenX + canvasRect.left + ast.x,
         screenY: window.screenY + (window.outerHeight - window.innerHeight) + canvasRect.top + ast.y,
         radius: ast.radius
     }));
 
-    // Send asteroid positions to Python backend
     fetch('/update_asteroid_positions', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-            asteroids: asteroidPositions
-        })
-    }).catch(err => {}); // Silent catch to avoid console spam
+        body: JSON.stringify({ asteroids: asteroidPositions })
+    }).catch(() => {});
 
-    asteroids.forEach(ast => {
+    asteroids.forEach((ast) => {
         ast.update();
         ast.draw();
         
+        // SHIP HITS ASTEROID = INSTANT LOSS
         const dist = Math.sqrt((mouseX - ast.x)**2 + (player.y - ast.y)**2);
-        if (dist < ast.radius + 20) {
-            checkAnswer(ast.label);
+        if (dist < ast.radius + 15) { 
+            // Send 'wrong' pulse to Arduino on collision
+            fetch('/send_arduino_feedback', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ status: "wrong" })
+            });
+            endGame("SHIP DESTROYED! MISSION FAILED.");
         }
 
         if (ast.y > canvas.height + ast.radius) {
@@ -182,21 +256,17 @@ function gameLoop() {
     requestAnimationFrame(gameLoop);
 }
 
-function checkAnswer(selected) {
-    const correct = gameData[currentQIndex].correct_answer;
-    if (selected === correct) {
-        score += 10;
-        scoreEl.innerText = score;
-        currentQIndex++;
-        loadQuestion();
-    } else {
-        endGame("WRONG TARGET! MISSION FAILED.");
-    }
-}
-
 function endGame(msg) {
     gameActive = false;
     clearInterval(timerInterval);
+    
+    // Reset Data
+    score = 0;
+    currentQIndex = 0;
+    scoreEl.innerText = score;
+    
     overlay.style.display = 'block';
     statusMsg.innerText = msg;
 }
+
+resizeCanvas();
